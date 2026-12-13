@@ -1,0 +1,43 @@
+name: Update JP VPN Gate pool
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-jp-pool
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout this repo
+        uses: actions/checkout@v4
+
+      - name: Clone generator
+        run: git clone --depth 1 https://github.com/erick-hj010/vpngate-auto-sub.git /tmp/vpngate-auto-sub
+
+      - name: Generate Japan pool (TCP only)
+        run: |
+          python3 /tmp/vpngate-auto-sub/scripts/build_clash.py \
+            --country JP \
+            --tcp-only \
+            --top-n 16 \
+            --out jp-pool.yaml
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add jp-pool.yaml
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Update JP pool"
+            git push
+          fi
